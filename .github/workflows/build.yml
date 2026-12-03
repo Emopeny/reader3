@@ -1,0 +1,43 @@
+name: build-image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout build repo (workflow + Dockerfile)
+        uses: actions/checkout@v4
+
+      - name: Checkout reader3 source (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: abe520/reader3
+          ref: c47f870ecc55fa2345527b248111a33a5c9af45a
+          path: src
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./src
+          file: ./Dockerfile.build
+          push: true
+          tags: |
+            ghcr.io/emopeny/reader3:2.5.4
+            ghcr.io/emopeny/reader3:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

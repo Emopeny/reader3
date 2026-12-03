@@ -9,7 +9,7 @@ ENV NODE_OPTIONS=--max-old-space-size=2048
 WORKDIR /app/web
 COPY web/ /app/web/
 RUN yarn config set network-timeout 600000 \
- && yarn install --network-timeout 600000 \
+ && yarn install --network-timeout 600000 --ignore-engines \
  && yarn build
 
 FROM gradle:6.1.1-jdk8 AS jar

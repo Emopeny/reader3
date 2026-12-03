@@ -1,0 +1,30 @@
+# reader3（abe520/reader3）镜像构建
+#  - 源码: abe520/reader3 @ c47f870e（master, 2023-08-11）
+#  - 前端: Vue2 + @vue/cli 4（node 14 构建，产物进 src/main/resources/web）
+#  - 后端: Kotlin/Spring Boot, gradle cli.gradle assemble -> reader.jar
+#  - 运行: eclipse-temurin 8 JRE（不用原 Dockerfile 里已 EOL 的 alpine3.14 基底）
+
+FROM node:14-alpine AS web
+ENV NODE_OPTIONS=--max-old-space-size=2048
+WORKDIR /app/web
+COPY web/ /app/web/
+RUN yarn config set network-timeout 600000 \
+ && yarn install --network-timeout 600000 \
+ && yarn build
+
+FROM gradle:6.1.1-jdk8 AS jar
+COPY . /app
+COPY --from=web /app/web/dist/ /app/src/main/resources/web/
+WORKDIR /app
+RUN rm -f src/main/java/com/htmake/reader/ReaderUIApplication.kt \
+ && gradle -b cli.gradle assemble --no-daemon --stacktrace \
+ && ls -l build/libs/ \
+ && mv build/libs/*.jar build/libs/reader.jar
+
+FROM eclipse-temurin:8-jre-jammy
+ENV TZ=Asia/Shanghai \
+    LANG=C.UTF-8
+WORKDIR /app
+COPY --from=jar /app/build/libs/reader.jar /app/bin/reader.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-Xms128m", "-Xmx1024m", "-jar", "/app/bin/reader.jar"]
